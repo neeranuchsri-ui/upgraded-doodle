@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดการสารสนเทศภายในฝ่ายวิศวกรรม | บริษัท โกลเด้นไลน์ บิสซิเนส จำกัด</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f4f6f9; color: #333; }
+        .login-container { max-width: 420px; margin: 100px auto; padding: 35px; background: white; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+        .hero-header { background: linear-gradient(135deg, #1e3d59, #17b978); color: white; padding: 16px 24px; }
+        .sidebar { min-height: calc(100vh - 76px); background: #1e3d59; color: white; }
+        .sidebar a { color: #e2e8f0; text-decoration: none; display: block; padding: 11px 16px; border-radius: 6px; margin-bottom: 4px; font-size: 0.95rem; transition: all 0.2s; }
+        .sidebar a:hover, .sidebar a.active { background: #17b978; color: white; font-weight: 600; }
+        .content-section { display: none; }
+        .content-section.active { display: block; }
+        .sop-card { border: none; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); background: #fff; }
+        .sop-list { list-style: none; padding-left: 0; margin-bottom: 0; }
+        .sop-list li { position: relative; padding: 6px 8px 6px 34px; border-bottom: 1px dashed #eef2f7; font-size: 0.88rem; }
+        .sop-list li:last-child { border-bottom: none; }
+        .sop-number { position: absolute; left: 6px; top: 6px; width: 20px; height: 20px; background: #eef2f7; color: #1e3d59; font-weight: bold; font-size: 0.72rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .map-container { width: 100%; height: 350px; border-radius: 8px; overflow: hidden; }
+    </style>
+</head>
+<body>
+
+    <div id="login-page" class="login-container">
+        <div class="text-center mb-4">
+            <i class="fa-solid fa-gears fa-2x text-success mb-2"></i>
+            <h4 class="fw-bold mb-1">เข้าสู่ระบบ GLB-EIMS</h4>
+            <p class="text-muted small mb-0">บริษัท โกลเด้นไลน์ บิสซิเนส จำกัด</p>
+        </div>
+        <form onsubmit="handleLogin(event)">
+            <div class="mb-3">
+                <label class="form-label fw-semibold">เลือกผู้เข้าใช้งาน</label>
+                <select id="login-user" class="form-select" required>
+                    <option value="">-- กรุณาเลือกผู้เข้าใช้งาน --</option>
+                    <option value="admin">Admin</option>
+                    <option value="staff">ธุรการ</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold">รหัสผ่าน</label>
+                <input type="password" id="login-pass" class="form-control" placeholder="ระบุรหัสผ่าน" required>
+            </div>
+            <div id="login-error" class="alert alert-danger py-2 small" style="display:none;">รหัสผ่านไม่ถูกต้อง</div>
+            <button type="submit" class="btn btn-primary w-100 fw-bold py-2"><i class="fa-solid fa-right-to-bracket me-2"></i>เข้าสู่ระบบ</button>
+        </form>
+    </div>
+
+    <div id="app-page" style="display: none;">
+        <div class="hero-header d-flex justify-content-between align-items-center flex-wrap gap-2 shadow-sm">
+            <div>
+                <h5 class="mb-0 fw-bold"><i class="fa-solid fa-gears me-2"></i>ระบบจัดการสารสนเทศภายในฝ่ายวิศวกรรม</h5>
+                <small class="opacity-75">บริษัท โกลเด้นไลน์ บิสซิเนส จำกัด (โรงงานแปรรูปเนื้อไก่ อ.บึงสามพัน จ.เพชรบูรณ์)</small>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span id="sheet-status-badge" class="badge bg-warning text-dark px-3 py-2"><i class="fa-solid fa-spinner fa-spin me-1"></i>กำลังเชื่อม Google Sheets...</span>
+                <span class="badge bg-light text-dark px-3 py-2">สิทธิ์: <span id="user-role-badge"></span></span>
+                <button class="btn btn-outline-light btn-sm" onclick="logout()"><i class="fa-solid fa-right-from-bracket me-1"></i>ออกจากระบบ</button>
+            </div>
+        </div>
+
+        <div class="container-fluid">
+            <div class="row">
+                <div class="col-md-2 sidebar p-3">
+                    <div class="small text-uppercase text-white-50 mb-2 px-2">เมนูหลัก</div>
+                    <a href="#" class="nav-item" id="menu-news" onclick="showSection('news', this)"><i class="fa-solid fa-bullhorn me-2"></i>ข่าวประชาสัมพันธ์</a>
+                    <a href="#" class="nav-item admin-only" id="menu-dept" onclick="showSection('dept', this)"><i class="fa-solid fa-building me-2"></i>จัดการแผนก</a>
+                    <a href="#" class="nav-item admin-only" id="menu-pos" onclick="showSection('pos', this)"><i class="fa-solid fa-id-badge me-2"></i>จัดการตำแหน่ง</a>
+                    <a href="#" class="nav-item" id="menu-person" onclick="showSection('person', this)"><i class="fa-solid fa-users me-2"></i>จัดการบุคลากร</a>
+                    <a href="#" class="nav-item" id="menu-schedule" onclick="showSection('schedule', this)"><i class="fa-solid fa-calendar-days me-2"></i>จัดการตารางเวร</a>
+                    <a href="#" class="nav-item" id="menu-phonebook" onclick="showSection('phonebook', this)"><i class="fa-solid fa-address-book me-2"></i>สมุดโทรศัพท์ภายใน</a>
+                    <hr class="border-light opacity-25">
+                    <div class="small text-uppercase text-white-50 mb-2 px-2">ข้อมูลองค์กร</div>
+                    <a href="#" class="nav-item" id="menu-sop" onclick="showSection('sop', this)"><i class="fa-solid fa-clipboard-list me-2"></i>ขอบข่ายภาระงาน (SOP)</a>
+                    <a href="#" class="nav-item" id="menu-location" onclick="showSection('location', this)"><i class="fa-solid fa-location-dot me-2"></i>ที่ตั้งและแผนที่โรงงาน</a>
+                </div>
+
+                <div class="col-md-10 p-4">
+                    <div id="sec-news" class="content-section">
+                        <h4 class="fw-bold mb-3"><i class="fa-solid fa-bullhorn text-danger me-2"></i>ข่าวประชาสัมพันธ์</h4>
+                        <div class="card p-3 mb-4 shadow-sm border-0">
+                            <input type="hidden" id="news-edit-id">
+                            <div class="row g-2">
+                                <div class="col-md-3"><input type="text" id="news-title" class="form-control" placeholder="หัวข้อข่าว..."></div>
+                                <div class="col-md-2">
+                                    <select id="news-cat" class="form-select">
+                                        <option value="ด่วนที่สุด">ด่วนที่สุด</option>
+                                        <option value="ความปลอดภัย">ความปลอดภัย</option>
+                                        <option value="บำรุงรักษา (PM)">บำรุงรักษา (PM)</option>
+                                        <option value="กิจกรรมภายใน">กิจกรรมภายใน</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-5"><input type="text" id="news-content" class="form-control" placeholder="รายละเอียดข่าว..."></div>
+                                <div class="col-md-2 d-flex gap-1">
+                                    <button id="btn-news-save" class="btn btn-danger w-100 fw-bold" onclick="saveNews()"><i class="fa-solid fa-plus me-1"></i>ประกาศ</button>
+                                    <button id="btn-news-cancel" class="btn btn-secondary" style="display:none;" onclick="resetNewsForm()">ยกเลิก</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="news-list" class="row g-3"></div>
+                    </div>
+
+                    <div id="sec-dept" class="content-section">
+                        <h4 class="fw-bold mb-3"><i class="fa-solid fa-building text-primary me-2"></i>จัดการข้อมูลแผนก <span class="badge bg-danger fs-6">เฉพาะ Admin</span></h4>
+                        <div class="card p-3 mb-4 shadow-sm border-0">
+                            <div class="row g-2">
+                                <div class="col-md-3"><input type="text" id="dept-code" class="form-control" placeholder="รหัสแผนก (เช่น HIGH)"></div>
+                                <div class="col-md-6"><input type="text" id="dept-name" class="form-control" placeholder="ชื่อแผนกใหม่..."></div>
+                                <div class="col-md-3"><button class="btn btn-success w-100 fw-bold" onclick="addDept()"><i class="fa-solid fa-plus me-1"></i>เพิ่มแผนก</button></div>
+                            </div>
+                        </div>
+                        <div class="table-responsive bg-white rounded shadow-sm">
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-light"><tr><th width="160">รหัสแผนก</th><th>ชื่อแผนก</th><th width="180" class="text-center">จัดการ</th></tr></thead>
+                                <tbody id="dept-list"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="sec-pos" class="content-section">
+                        <h4 class="fw-bold mb-3"><i class="fa-solid fa-id-badge text-primary me-2"></i>จัดการข้อมูลตำแหน่ง <span class="badge bg-danger fs-6">เฉพาะ Admin</span></h4>
+                        <div class="card p-3 mb-4 shadow-sm border-0">
+                            <div class="row g-2">
+                                <div class="col-md-9"><input type="text" id="pos-name" class="form-control" placeholder="ชื่อตำแหน่งใหม่..."></div>
+                                <div class="col-md-3"><button class="btn btn-success w-100 fw-bold" onclick="addPos()"><i class="fa-solid fa-plus me-1"></i>เพิ่มตำแหน่ง</button></div>
+                            </div>
+                        </div>
+                        <div class="table-responsive bg-white rounded shadow-sm">
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-light"><tr><th width="100">ลำดับ</th><th>ชื่อตำแหน่ง</th><th width="180" class="text-center">จัดการ</th></tr></thead>
+                                <tbody id="pos-list"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="sec-person" class="content-section">
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <h4 class="fw-bold mb-0"><i class="fa-solid fa-users text-primary me-2"></i>จัดการข้อมูลบุคลากร (<span id="person-count">0</span> ท่าน)</h4>
+                            <input type="text" id="person-search" class="form-control form-control-sm" style="width: 260px;" placeholder="ค้นหาชื่อ / รหัส / แผนก..." onkeyup="renderPersonnel()">
+                        </div>
+                        <div class="card p-3 mb-4 shadow-sm border-0">
+                            <div class="row g-2">
+                                <div class="col-md-2"><input type="text" id="per-empid" class="form-control" placeholder="รหัสพนักงาน"></div>
+                                <div class="col-md-3"><input type="text" id="per-name" class="form-control" placeholder="ชื่อ-นามสกุล"></div>
+                                <div class="col-md-3"><select id="per-dept" class="form-select"></select></div>
+                                <div class="col-md-2"><select id="per-pos" class="form-select"></select></div>
+                                <div class="col-md-2"><button class="btn btn-success w-100 fw-bold" onclick="addPerson()"><i class="fa-solid fa-user-plus me-1"></i>เพิ่ม</button></div>
+                            </div>
+                        </div>
+                        <div class="table-responsive bg-white rounded shadow-sm">
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="70" class="text-center">ลำดับ</th>
+                                        <th width="110">รหัสพนักงาน</th>
+                                        <th>ชื่อ-นามสกุล</th>
+                                        <th>แผนก</th>
+                                        <th>ตำแหน่ง</th>
+                                        <th>กะ/เวลาทำงาน</th>
+                                        <th width="115">วันหยุดเวร</th>
+                                        <th width="140" class="text-center">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="person-list"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="sec-schedule" class="content-section">
+                        <h4 class="fw-bold mb-3"><i class="fa-solid fa-calendar-days text-primary me-2"></i>จัดการตารางเวร</h4>
+                        <div class="card p-3 mb-4 shadow-sm border-0">
+                            <div class="row g-2">
+                                <div class="col-md-4"><select id="sch-person" class="form-select"></select></div>
+                                <div class="col-md-3">
+                                    <select id="sch-shift" class="form-select">
+                                        <option value="กะ 1 (06.00-15.00 น.)">กะ 1 (06.00-15.00 น.)</option>
+                                        <option value="กะ 1 (07.00-16.00 น.)">กะ 1 (07.00-16.00 น.)</option>
+                                        <option value="กะ 1 (08.00-17.00 น.)">กะ 1 (08.00-17.00 น.)</option>
+                                        <option value="กะ 1 (09.00-18.00 น.)">กะ 1 (09.00-18.00 น.)</option>
+                                        <option value="กะ 2 (15.00-24.00 น.)">กะ 2 (15.00-24.00 น.)</option>
+                                        <option value="กะ 3 (23.00-08.00 น.)">กะ 3 (23.00-08.00 น.)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3"><input type="date" id="sch-date" class="form-control"></div>
+                                <div class="col-md-2"><button class="btn btn-primary w-100 fw-bold" onclick="addSchedule()"><i class="fa-solid fa-plus me-1"></i>บันทึกเวร</button></div>
+                            </div>
+                        </div>
+                        <div class="table-responsive bg-white rounded shadow-sm">
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-light"><tr><th width="140">วันทำงาน</th><th>บุคลากร</th><th>แผนก</th><th width="220">กะการทำงาน</th><th width="100" class="text-center">จัดการ</th></tr></thead>
+                                <tbody id="schedule-list"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="sec-phonebook" class="content-section">
+                        <h4 class="fw-bold mb-3"><i class="fa-solid fa-address-book text-success me-2"></i>สมุดโทรศัพท์ติดต่อภายใน และรหัสเรียกขาน (Call Sign)</h4>
+                        <div class="card p-3 mb-4 shadow-sm border-0">
+                            <input type="hidden" id="ph-edit-id">
+                            <div class="row g-2">
+                                <div class="col-md-2"><input type="text" id="ph-dept" class="form-control" placeholder="หน่วยงาน/แผนก"></div>
+                                <div class="col-md-2"><input type="text" id="ph-name" class="form-control" placeholder="ชื่อ-นามสกุล"></div>
+                                <div class="col-md-2"><input type="text" id="ph-pos" class="form-control" placeholder="ตำแหน่ง"></div>
+                                <div class="col-md-2"><input type="text" id="ph-num" class="form-control" placeholder="เบอร์โทรศัพท์"></div>
+                                <div class="col-md-2"><input type="text" id="ph-call" class="form-control" placeholder="Call Sign"></div>
+                                <div class="col-md-2 d-flex gap-1">
+                                    <button id="btn-ph-save" class="btn btn-success w-100 fw-bold" onclick="savePhone()"><i class="fa-solid fa-plus me-1"></i>เพิ่ม</button>
+                                    <button id="btn-ph-cancel" class="btn btn-secondary" style="display:none;" onclick="resetPhoneForm()">ยกเลิก</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-responsive bg-white rounded shadow-sm">
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-dark"><tr><th width="60" class="text-center">ลำดับ</th><th>หน่วยงาน / แผนก</th><th>ชื่อ-นามสกุล</th><th>ตำแหน่ง</th><th>เบอร์โทรศัพท์</th><th>Call Sign</th><th width="140" class="text-center">จัดการ</th></tr></thead>
+                                <tbody id="phonebook-list"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="sec-sop" class="content-section">
+                        <h4 class="fw-bold mb-3"><i class="fa-solid fa-clipboard-list text-warning me-2"></i>ขอบข่ายภาระงานและมาตรฐานการปฏิบัติงาน (SOP 10 ข้อ/แผนก)</h4>
+                        <div class="row g-3">
+                            <div class="col-lg-6"><div class="sop-card p-3 h-100"><h6 class="fw-bold text-primary mb-2">1. ฝ่ายบริหารวิศวกรรม & สำนักงาน</h6><ul class="sop-list"><li><span class="sop-number">1</span>วางแผนกลยุทธ์ บริหารงบประมาณการซ่อมบำรุงและจัดซื้อเครื่องจักรประจำปี</li><li><span class="sop-number">2</span>ควบคุมดูแลอัตรากำลังพล จัดตารางกะงาน วันหยุด และประเมินผลการทำงาน</li><li><span class="sop-number">3</span>กำกับดูแลมาตรฐานความปลอดภัย สภาพแวดล้อม และอาชีวอนามัย</li><li><span class="sop-number">4</span>ประสานงานกับฝ่ายผลิตและฝ่ายคุณภาพ (QA/QC)</li><li><span class="sop-number">5</span>อนุมัติการสั่งซื้ออะไหล่ เครื่องมือ และวัสดุอุปกรณ์สำรอง</li><li><span class="sop-number">6</span>บริหารจัดการระบบมาตรฐาน ISO 9001, GHPs, HACCP และ BRCGS</li><li><span class="sop-number">7</span>ติดตามโครงการปรับปรุงประสิทธิภาพเครื่องจักร (Kaizen / TPM)</li><li><span class="sop-number">8</span>จัดทำรายงานสรุป KPIs และงบประมาณประจำเดือน</li><li><span class="sop-number">9</span>อนุมัติใบอนุญาตทำงานที่มีความเสี่ยงสูง (Work Permit)</li><li><span class="sop-number">10</span>จัดแผนฝึกอบรมพัฒนาทักษะให้แก่ช่างเทคนิค</li></ul></div></div>
+                            <div class="col-lg-6"><div class="sop-card p-3 h-100"><h6 class="fw-bold text-info mb-2">2. แผนกช่างเทคนิค (High & Low Voltage)</h6><ul class="sop-list"><li><span class="sop-number">1</span>ตรวจเช็คสถานีไฟฟ้าแรงสูง หม้อแปลง และตู้ MDB หลัก</li><li><span class="sop-number">2</span>บำรุงรักษาเชิงป้องกัน (PM) ระบบไฟฟ้าและระบบควบคุม</li><li><span class="sop-number">3</span>แก้ไขเหตุเครื่องจักรขัดข้องกระทันหัน (Breakdown Repair)</li><li><span class="sop-number">4</span>ตรวจวัดกระแสไฟฟ้า แรงดัน และความเป็นฉนวนของมอเตอร์</li><li><span class="sop-number">5</span>ดูแลระบบควบคุมอัตโนมัติ PLC, Inverter และ Touch Screen</li><li><span class="sop-number">6</span>ตรวจสอบระบบสายดินและระบบป้องกันฟ้าผ่า</li><li><span class="sop-number">7</span>บันทึกสถิติการจ่ายไฟและค่า Power Factor ประจำวัน</li><li><span class="sop-number">8</span>ตรวจสอบความปลอดภัยสายไฟ ตู้สวิตช์บอร์ด และเต้ารับ</li><li><span class="sop-number">9</span>สลับการใช้งานหม้อแปลงและเครื่องกำเนิดไฟฟ้าสำรอง</li><li><span class="sop-number">10</span>ทำความสะอาดและตรวจจุดเข้าสายไฟทุกสิ้นไตรมาส</li></ul></div></div>
+                            <div class="col-lg-6"><div class="sop-card p-3 h-100"><h6 class="fw-bold text-success mb-2">3. แผนกเครื่องทำความเย็น (Refrigeration Plant)</h6><ul class="sop-list"><li><span class="sop-number">1</span>ควบคุมและบันทึกคอมเพรสเซอร์แอมโมเนียทุกชั่วโมง</li><li><span class="sop-number">2</span>ควบคุมอุณหภูมิห้องเย็น Cold Storage และ IQF</li><li><span class="sop-number">3</span>ตรวจเช็คแรงดัน น้ำมันเครื่อง และระดับน้ำยาแอมโมเนีย</li><li><span class="sop-number">4</span>ดำเนินตามมาตรการป้องกันก๊าซแอมโมเนียรั่วไหล</li><li><span class="sop-number">5</span>ล้างคอนเดนเซอร์และบำรุงรักษาคูลลิ่งทาวเวอร์</li><li><span class="sop-number">6</span>เปลี่ยนถ่ายน้ำมันเครื่องคอมเพรสเซอร์ตามชั่วโมง</li><li><span class="sop-number">7</span>ตรวจสอบชุดวาล์วควบคุมแรงดันและ Safety Valve</li><li><span class="sop-number">8</span>ละลายน้ำแข็ง (Defrost) คอยล์เย็นตามรอบเวลา</li><li><span class="sop-number">9</span>ตรวจวัดค่าก๊าซแอมโมเนียในอากาศประจำกะ</li><li><span class="sop-number">10</span>ซ่อมบำรุงปั๊มน้ำยาและท่อส่งน้ำยาเย็น</li></ul></div></div>
+                            <div class="col-lg-6"><div class="sop-card p-3 h-100"><h6 class="fw-bold text-danger mb-2">4. แผนก Hot Oil & Boiler</h6><ul class="sop-list"><li><span class="sop-number">1</span>ควบคุมการเดินเครื่อง Steam Boiler ตามมาตรฐาน</li><li><span class="sop-number">2</span>ควบคุมอุณหภูมิระบบ Hot Oil เข้าไลน์ทอดไก่</li><li><span class="sop-number">3</span>บันทึกค่าแรงดัน อุณหภูมิ และระดับน้ำทุกชั่วโมง</li><li><span class="sop-number">4</span>ตรวจวัดคุณภาพน้ำจ่ายเข้าหม้อน้ำและเติมสารเคมี</li><li><span class="sop-number">5</span>โบลว์ดาวน์ (Blowdown) หม้อน้ำตามรอบเวร</li><li><span class="sop-number">6</span>ตรวจสอบหัวเผา Burner และระบบจ่ายเชื้อเพลิง</li><li><span class="sop-number">7</span>ทดสอบ Safety Valve และระบบตัดเมื่อน้ำแห้ง</li><li><span class="sop-number">8</span>บำรุงรักษาฉนวนกันความร้อนและท่อไอน้ำ</li><li><span class="sop-number">9</span>ทำความสะอาดเขม่าและตรวจเช็ค Steam Trap</li><li><span class="sop-number">10</span>เตรียมเครื่องรับการตรวจความปลอดภัยประจำปี</li></ul></div></div>
+                            <div class="col-lg-6"><div class="sop-card p-3 h-100"><h6 class="fw-bold text-warning mb-2">5. แผนกช่างซ่อมบำรุง / งานเชื่อม / งานไฟฟ้า</h6><ul class="sop-list"><li><span class="sop-number">1</span>ซ่อมแซมและสร้างชิ้นส่วนโลหะ/สแตนเลสในไลน์ผลิต</li><li><span class="sop-number">2</span>งานเชื่อม TIG/MIG/Arc สำหรับโครงสร้างและท่อ</li><li><span class="sop-number">3</span>บำรุงรักษาระบบส่งกำลัง เกียร์ สายพาน โซ่</li><li><span class="sop-number">4</span>เปลี่ยนซีล ตลับลูกปืน และอัดจาระบีตามแผน PM</li><li><span class="sop-number">5</span>ซ่อมบำรุงระบบไฟฟ้าแสงสว่างและไฟฟ้ากำลังทั่วไป</li><li><span class="sop-number">6</span>สร้างโครงสร้างรองรับและรั้วกั้นความปลอดภัย</li><li><span class="sop-number">7</span>ตรวจสอบระบบนิวเมติกส์ กระบอกสูบ และวาล์วลม</li><li><span class="sop-number">8</span>เทียบปรับเครื่องมือวัด เครื่องชั่ง และเซ็นเซอร์</li><li><span class="sop-number">9</span>บำรุงรักษาเครื่องมือช่าง เครื่องเชื่อม เครื่องตัด</li><li><span class="sop-number">10</span>ปรับปรุงอาคารสถานที่และงานโยธาเบื้องต้น</li></ul></div></div>
+                            <div class="col-lg-6"><div class="sop-card p-3 h-100"><h6 class="fw-bold text-secondary mb-2">6. สโตร์กลาง & 7. ธุรการ/อนุรักษ์พลังงาน</h6><ul class="sop-list"><li><span class="sop-number">1</span>รับ เบิก จ่าย อะไหล่สำรองและเครื่องมือช่าง</li><li><span class="sop-number">2</span>บันทึกการเบิกจ่ายอะไหล่ในระบบ ERP</li><li><span class="sop-number">3</span>ตรวจนับสต็อกประจำเดือน (Stock Count)</li><li><span class="sop-number">4</span>จัดทำรายงานจุดสั่งซื้อ Min-Max Stock</li><li><span class="sop-number">5</span>จัดเก็บอะไหล่ตามหลัก 5ส และความปลอดภัย</li><li><span class="sop-number">6</span>รวบรวมเวลาปฏิบัติงาน ใบลา และเปิดใบสั่งซื้อ (PR)</li><li><span class="sop-number">7</span>ควบคุมเอกสารคุณภาพ GHPs, HACCP, ISO</li><li><span class="sop-number">8</span>รวบรวมข้อมูลการใช้พลังงานไฟฟ้า ก๊าซ น้ำมัน</li><li><span class="sop-number">9</span>วิเคราะห์ดัชนีการใช้พลังงานต่อหน่วยผลิต (SEC)</li><li><span class="sop-number">10</span>จัดทำรายงานการจัดการพลังงานส่ง พพ.</li></ul></div></div>
+                        </div>
+                    </div>
+
+                    <div id="sec-location" class="content-section">
+                        <h4 class="fw-bold mb-3"><i class="fa-solid fa-location-dot text-info me-2"></i>ที่ตั้งและที่อยู่สถานประกอบการ</h4>
+                        <div class="row g-4">
+                            <div class="col-md-5">
+                                <div class="card p-4 shadow-sm border-0 h-100">
+                                    <h5 class="fw-bold text-primary mb-3">บริษัท โกลเด้นไลน์ บิสซิเนส จำกัด</h5>
+                                    <p class="mb-2"><strong>ชื่อภาษาอังกฤษ:</strong> Golden Line Business Co., Ltd.</p>
+                                    <p class="mb-2"><strong>ที่อยู่:</strong> เลขที่ 99/9 หมู่ 4 ตำบลกันจุ อำเภอบึงสามพัน จังหวัดเพชรบูรณ์ 67160</p>
+                                    <p class="mb-2"><strong>โทรศัพท์กลาง:</strong> 056-717-244 ต่อ 5518</p>
+                                    <p class="mb-2"><strong>โทรสาร (Fax):</strong> 056-717-734</p>
+                                    <p class="mb-0"><strong>พิกัด GIS:</strong> 15.792341, 101.012456 (ทางหลวงหมายเลข 21)</p>
+                                </div>
+                            </div>
+                            <div class="col-md-7">
+                                <div class="card p-3 shadow-sm border-0">
+                                    <div class="map-container">
+                                        <iframe width="100%" height="100%" style="border:0;" loading="lazy" allowfullscreen src="https://maps.google.com/maps?q=15.792341,101.012456&hl=th&z=14&output=embed"></iframe>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbzGznTawyPrfyN4RCsWSEBqEmzyLI6ii9hKIs8aZlecdV_bKm5WjhL7CaB59PFpeEHA/exec';
+
+        const initialDepts = [
+            { id: "MANAGEMENT", name: "ผู้บริหาร / STAND BY" },
+            { id: "HIGH", name: "ช่างเทคนิค (High)" },
+            { id: "LOW", name: "ช่างเทคนิค (Low)" },
+            { id: "COOLING", name: "เครื่องทำความเย็น" },
+            { id: "MAINTENANCE", name: "ช่างซ่อมบำรุง / เชื่อม / ไฟฟ้า" },
+            { id: "BOILER", name: "Hot oil & Boiler" },
+            { id: "STORE", name: "สโตร์กลางฝ่ายวิศวกรรม" },
+            { id: "OFFICE", name: "เจ้าหน้าที่ธุรการ / อนุรักษ์พลังงาน" }
+        ];
+
+        const initialPositions = [
+            { id: 1, name: "(ผู้ช่วยรองประธานฯ)" }, { id: 2, name: "(ผู้จัดการฝ่าย Utility)" },
+            { id: 3, name: "(ผู้จัดการฝ่ายช่างเทคนิค)" }, { id: 4, name: "(หน.แผนก)" },
+            { id: 5, name: "(หน.งาน)" }, { id: 6, name: "ช่างเทคนิคปฏิบัติการ" },
+            { id: 7, name: "ช่างประจำกลุ่ม" }, { id: 8, name: "ช่างซ่อมบำรุง" },
+            { id: 9, name: "ช่างเชื่อม ชุด 2" }, { id: 10, name: "พนักงานประจำตู้ควบคุม" },
+            { id: 11, name: "(หน.งาน สโตร์กลาง)" }, { id: 12, name: "หัวหน้าแผนกสโตร์กลาง" },
+            { id: 13, name: "เจ้าหน้าที่คุมสต็อก" }, { id: 14, name: "พนักงานจ่ายอะไหล่" },
+            { id: 15, name: "เจ้าหน้าที่อนุรักษ์พลังงาน" }, { id: 16, name: "เจ้าหน้าที่ธุรการ" }
+        ];
+
+        const initialPersonnel = [
+            { id: "1", dept: "MANAGEMENT", empId: "944507", name: "นาย สาโรจน์ รอดปาน", position: "(ผู้ช่วยรองประธานฯ)", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "2", dept: "MANAGEMENT", empId: "944494", name: "นาย ชนะชัย พลไทยสงค์", position: "(ผู้จัดการฝ่าย Utility)", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันเสาร์" },
+            { id: "3", dept: "MANAGEMENT", empId: "951610", name: "นาย อิงครัตน์ ปิ่นรอด", position: "(ผู้จัดการฝ่ายช่างเทคนิค)", shift: "กะ 1 (09.00-18.00 น.)", dayOff: "วันเสาร์" },
+            { id: "4", dept: "HIGH", empId: "948751", name: "นาย วีรพล อิ่มชื่น", position: "(หน.แผนก)", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "5", dept: "HIGH", empId: "944081", name: "นาย สมผล ธัญญอุดม", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันเสาร์" },
+            { id: "6", dept: "HIGH", empId: "956150", name: "นาย สหศักดิ์ ทุมนันท์", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันศุกร์" },
+            { id: "7", dept: "HIGH", empId: "957452", name: "นาย ภานุวัฒน์ สมเหล็ก", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "8", dept: "HIGH", empId: "955550", name: "นาย สรวิชญ์ คามกะสบ", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันพุธ" },
+            { id: "9", dept: "HIGH", empId: "948224", name: "นาย ศุภมงคล ชูนาคา", position: "(หน.งาน)", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันเสาร์" },
+            { id: "10", dept: "HIGH", empId: "954289", name: "นาย ธนโชติ ศรีสมุทร", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "11", dept: "HIGH", empId: "956047", name: "นาย ภูริภัทร พะยุหะ", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "12", dept: "HIGH", empId: "958394", name: "นาย ณัฐวุฒิ คำมี", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันศุกร์" },
+            { id: "13", dept: "HIGH", empId: "959385", name: "นาย อมรินทร์ สิงห์โอ", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันพุธ" },
+            { id: "14", dept: "HIGH", empId: "940740", name: "นาย พรไชย มูลเพ็ญ", position: "(หน.แผนก)", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันศุกร์" },
+            { id: "15", dept: "HIGH", empId: "948192", name: "นาย ขวัญชัย ญวนจิตร", position: "(หน.งาน)", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันเสาร์" },
+            { id: "16", dept: "HIGH", empId: "955437", name: "นาย เอกรัฐ เนื้ออ่อน", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "17", dept: "HIGH", empId: "957665", name: "นาย ต่อลาภ ทองสุข", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "18", dept: "HIGH", empId: "958530", name: "นาย ณัชพล ชะเอม", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันพุธ" },
+            { id: "19", dept: "LOW", empId: "943969", name: "นาย ชวลิต ศรสุรินทร์", position: "(หน.แผนก)", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "20", dept: "LOW", empId: "955569", name: "นาย ศรเพชร คำปาน", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "21", dept: "LOW", empId: "956726", name: "นาย พูลศักดิ์ มูลเมือง", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันพุธ" },
+            { id: "22", dept: "LOW", empId: "958447", name: "นาย บัญชา ชิวปรีชา", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันศุกร์" },
+            { id: "23", dept: "LOW", empId: "958936", name: "นาย นที คำแอด", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันเสาร์" },
+            { id: "24", dept: "LOW", empId: "947920", name: "นาย เกรียงศักดิ์ บุญศรี", position: "(หน.งาน)", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันเสาร์" },
+            { id: "25", dept: "LOW", empId: "951210", name: "นาย ธนพงศ์ คงที่อยู่", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "26", dept: "LOW", empId: "955527", name: "นาย ศิวกร ถาลายคำ", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันศุกร์" },
+            { id: "27", dept: "LOW", empId: "958875", name: "นาย สุรบดี กาโกน", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันพุธ" },
+            { id: "28", dept: "LOW", empId: "944275", name: "นาย พีระพงษ์ จอดนอก", position: "(หน.แผนก)", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันพุธ" },
+            { id: "29", dept: "LOW", empId: "948535", name: "นาย ศิริศักดิ์ กองทอง", position: "(หน.งาน)", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันศุกร์" },
+            { id: "30", dept: "LOW", empId: "955664", name: "นาย สนทรรศน์ วังคีรี", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "31", dept: "LOW", empId: "957121", name: "นาย อัครชัย โยธะคง", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "32", dept: "LOW", empId: "957900", name: "นาย ภัทรพล สวัสดิ์ขวัญ", position: "ช่างเทคนิคปฏิบัติการ", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันเสาร์" },
+            { id: "33", dept: "COOLING", empId: "950601", name: "นาย พรชัย โพธิ์จักร", position: "(หน.แผนก)", shift: "กะ 1 (07.00-16.00 น.)", dayOff: "วันเสาร์" },
+            { id: "34", dept: "COOLING", empId: "940084", name: "นาย วุฒินันท์ พลอยวิลัย", position: "(หน.แผนก)", shift: "กะ 1 (07.00-16.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "35", dept: "COOLING", empId: "953985", name: "นาย อาทิตย์ ค้ำชู", position: "ช่างประจำกลุ่ม", shift: "กะ 1 (07.00-16.00 น.)", dayOff: "วันศุกร์" },
+            { id: "36", dept: "COOLING", empId: "955552", name: "นาย สหรัฐ ไหล่ทอง", position: "ช่างประจำกลุ่ม", shift: "กะ 1 (07.00-16.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "37", dept: "COOLING", empId: "942192", name: "นาย ไตรภพ เปรมพงษ์", position: "(หน.งาน)", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันศุกร์" },
+            { id: "38", dept: "COOLING", empId: "956048", name: "นาย บัญชา สอนชา", position: "ช่างประจำกลุ่ม", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันอังคาร" },
+            { id: "39", dept: "COOLING", empId: "956916", name: "นาย สมรักษ์ อยู่เย็น", position: "ช่างประจำกลุ่ม", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "40", dept: "COOLING", empId: "956426", name: "นาย ธนายุทธ อิ่มทองใบ", position: "ช่างประจำกลุ่ม", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันพุธ" },
+            { id: "41", dept: "COOLING", empId: "951324", name: "นาย เจตดริน จันทร์ดา", position: "(หน.งาน)", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "42", dept: "COOLING", empId: "951613", name: "นาย อดิศักดิ์ บุญยงค์", position: "ช่างประจำกลุ่ม", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันพุธ" },
+            { id: "43", dept: "COOLING", empId: "953986", name: "นาย สุรนิชญ์ น้อยใจมั่น", position: "ช่างประจำกลุ่ม", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันศุกร์" },
+            { id: "44", dept: "COOLING", empId: "956727", name: "นาย สาธิต แป้นรอด", position: "ช่างประจำกลุ่ม", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันอังคาร" },
+            { id: "45", dept: "MAINTENANCE", empId: "940380", name: "นาย สุวิทย์ จันทร์กลม", position: "(หน.แผนก)", shift: "กะ 1 ชุด 1 (08.00-17.00 น.)", dayOff: "วันพฤหัสบดี" },
+            { id: "46", dept: "MAINTENANCE", empId: "955348", name: "นาย พิเชษฐ์ ปะติตัง", position: "ช่างซ่อมบำรุง", shift: "กะ 1 ชุด 1 (08.00-17.00 น.)", dayOff: "วันเสาร์" },
+            { id: "47", dept: "MAINTENANCE", empId: "957070", name: "นาย วิรุต โสขุมา", position: "ช่างซ่อมบำรุง", shift: "กะ 1 ชุด 1 (08.00-17.00 น.)", dayOff: "วันพุธ" },
+            { id: "48", dept: "MAINTENANCE", empId: "957967", name: "นาย ศราวุธ แหลมครบุรี", position: "ช่างซ่อมบำรุง", shift: "กะ 1 ชุด 1 (08.00-17.00 น.)", dayOff: "วันศุกร์" },
+            { id: "49", dept: "MAINTENANCE", empId: "904597", name: "นาย วันชัย จิตร์รักษ์", position: "(หน.งาน)", shift: "กะ 1 ชุด 2 (08.00-17.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "50", dept: "MAINTENANCE", empId: "954523", name: "นาย ประวิทย์ ทองปาน", position: "ช่างเชื่อม ชุด 2", shift: "กะ 1 ชุด 2 (08.00-17.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "51", dept: "MAINTENANCE", empId: "945385", name: "นาย วิระ มีสอน", position: "(หน.งาน)", shift: "กะ 1 ชุด 3 (08.00-17.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "52", dept: "MAINTENANCE", empId: "958550", name: "นาย ภาณุพงศ์ สีหะสิงห์", position: "ช่างซ่อมบำรุง", shift: "กะ 1 ชุด 3 (08.00-17.00 น.)", dayOff: "วันอังคาร" },
+            { id: "53", dept: "BOILER", empId: "940925", name: "นาย สดใส บุญก่อน", position: "(หน.งาน)", shift: "กะ 1 (07.00-16.00 น.)", dayOff: "วันจันทร์" },
+            { id: "54", dept: "BOILER", empId: "944983", name: "นาย อุเทน ทองเพชร", position: "พนักงานประจำตู้ควบคุม", shift: "กะ 1 (07.00-16.00 น.)", dayOff: "วันเสาร์" },
+            { id: "55", dept: "BOILER", empId: "948223", name: "นาย ปรุฬห์ แก้วพวง", position: "(หน.แผนก)", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "56", dept: "BOILER", empId: "958876", name: "นาย ระวีกร ศรีคล้าย", position: "พนักงานประจำตู้ควบคุม", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันศุกร์" },
+            { id: "57", dept: "BOILER", empId: "940845", name: "นาย ขจร วงษ์สิงห์", position: "(หน.งาน)", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันอังคาร" },
+            { id: "58", dept: "BOILER", empId: "959317", name: "นาย ชัยวัฒน์ ปั้นปัญญา", position: "พนักงานประจำตู้ควบคุม", shift: "กะ 3 (23.00-08.00 น.)", dayOff: "วันพุธ" },
+            { id: "59", dept: "STORE", empId: "948549", name: "นาย อักนิษฐ์ โสพันธ์", position: "(หน.งาน สโตร์กลาง)", shift: "กะ 1 (06.00-15.00 น.)", dayOff: "วันเสาร์" },
+            { id: "60", dept: "STORE", empId: "949451", name: "น.ส. สมฤดี สุฤทธิ์", position: "หัวหน้าแผนกสโตร์กลาง", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันอาทิตย์" },
+            { id: "61", dept: "STORE", empId: "948752", name: "นาย ศิราวุฒิ ศรีสุข", position: "เจ้าหน้าที่คุมสต็อก", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันจันทร์" },
+            { id: "62", dept: "STORE", empId: "941615", name: "นาย เพชร จันทร์ด้วง", position: "พนักงานจ่ายอะไหล่", shift: "กะ 2 (15.00-24.00 น.)", dayOff: "วันอังคาร" },
+            { id: "63", dept: "OFFICE", empId: "955854", name: "น.ส. เบญจพร พรมจิ๋ว", position: "เจ้าหน้าที่อนุรักษ์พลังงาน", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันเสาร์" },
+            { id: "64", dept: "OFFICE", empId: "957689", name: "น.ส. นีรนุช ศรีอำขำ", position: "เจ้าหน้าที่ธุรการ", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันจันทร์" },
+            { id: "65", dept: "OFFICE", empId: "956444", name: "น.ส. ศลิษา เกตุสุวรรณ์", position: "เจ้าหน้าที่อนุรักษ์พลังงาน", shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันศุกร์" }
+        ];
+
+        const initialPhones = [
+            { id: "p1", dept: "บริหารวิศวกรรม", name: "นายอิงครัตน์ ปิ่นรอด", position: "ผู้จัดการฝ่ายวิศวกรรม", phone: "065-684-0703", callSign: "Call Sign 942" },
+            { id: "p2", dept: "ช่างเทคนิค (High)", name: "นายพรไชย มูลเพ็ญ", position: "หัวหน้าแผนก", phone: "099-681-5394", callSign: "Call Sign 44" },
+            { id: "p3", dept: "ช่างเทคนิค (High)", name: "นายวีรพล อิ่มชื่น", position: "หัวหน้าแผนก", phone: "089-222-0632", callSign: "Call Sign 443" },
+            { id: "p4", dept: "ช่างเทคนิค (High)", name: "นายศุภมงคล ชูนาคา", position: "หัวหน้างาน", phone: "064-010-8493", callSign: "Call Sign 444" },
+            { id: "p5", dept: "ช่างเทคนิค (Low)", name: "นายพีระพงษ์ จอดนอก", position: "หัวหน้าแผนก", phone: "086-353-1876", callSign: "Call Sign 435" },
+            { id: "p6", dept: "ช่างเทคนิค (Low)", name: "นายชวลิต ศรสุรินทร์", position: "หัวหน้าแผนก", phone: "097-984-5791", callSign: "Call Sign 438" },
+            { id: "p7", dept: "ช่างเทคนิค (Low)", name: "นายเกรียงศักดิ์ บุญศรี", position: "หัวหน้างาน", phone: "093-213-4442", callSign: "Call Sign 436" },
+            { id: "p8", dept: "ช่างเทคนิค (Low)", name: "นายศิริศักดิ์ กองทอง", position: "หัวหน้างาน", phone: "095-736-6244", callSign: "Call Sign 439" },
+            { id: "p9", dept: "เครื่องทำความเย็น", name: "นายพรชัย โพธิ์จักร", position: "หัวหน้าแผนก", phone: "085-945-8867", callSign: "Call Sign 45" },
+            { id: "p10", dept: "เครื่องทำความเย็น", name: "นายวุฒินันท์ พลอยวิลัย", position: "หัวหน้าแผนก", phone: "098-962-9197", callSign: "Call Sign 452" },
+            { id: "p11", dept: "เครื่องทำความเย็น", name: "นายไตรภพ เปรมพงษ์", position: "หัวหน้างาน", phone: "097-018-6364", callSign: "Call Sign 458" },
+            { id: "p12", dept: "ช่างซ่อมบำรุง", name: "นายวันชัย จิตร์รักษ์", position: "หัวหน้างาน (เชื่อม)", phone: "097-947-7662", callSign: "Call Sign 460" },
+            { id: "p13", dept: "ช่างซ่อมบำรุง", name: "นายสุวิทย์ จันทร์กลม", position: "หัวหน้าแผนก (ซ่อมบำรุง)", phone: "096-261-4804", callSign: "Call Sign 461" },
+            { id: "p14", dept: "Hot Oil & Boiler", name: "นายปรุฬห์ แก้วพวง", position: "หัวหน้าแผนก", phone: "061-383-3304", callSign: "-" },
+            { id: "p15", dept: "Hot Oil & Boiler", name: "นายสดใส บุญก่อน", position: "หัวหน้างาน", phone: "093-252-6376", callSign: "-" },
+            { id: "p16", dept: "Hot Oil & Boiler", name: "นายขจร วงษ์สิงห์", position: "หัวหน้างาน", phone: "084-641-5316", callSign: "-" }
+        ];
+
+        const initialNews = [
+            { id: 1, title: "แจ้งตารางเวลาปฏิบัติงานฝ่ายวิศวกรรม ประจำเดือน พฤศจิกายน 2569", category: "กิจกรรมภายใน", date: "29 ต.ค. 2026", content: "ประกาศตารางปฏิบัติงานและวันหยุดประจำสัปดาห์ของช่างเทคนิคทุกแผนก ประจำเดือน พฤศจิกายน 2569" },
+            { id: 2, title: "เน้นย้ำมาตรการความปลอดภัยและการสวมใส่ PPE ในพื้นที่ผลิต", category: "ความปลอดภัย", date: "12 ต.ค. 2026", content: "ขอให้ช่างเทคนิคและพนักงานทุกคนสวมใส่อุปกรณ์คุ้มครองความปลอดภัยส่วนบุคคล (PPE) อย่างเคร่งครัดขณะปฏิบัติงาน" },
+            { id: 3, title: "กำหนดการตรวจเช็กและล้างคอยล์เย็นอุโมงค์แช่แข็ง (IQF) ประจำไตรมาส 3", category: "บำรุงรักษา (PM)", date: "28 ก.ย. 2026", content: "แจ้งดำเนินการล้างทำความสะอาดและตรวจสอบระบบทำความเย็นอุโมงค์แช่แข็งเร็ว IQF 1-3" },
+            { id: 4, title: "แจ้งเตือนการตรวจเช็กรั่วไหลก๊าซแอมโมเนียและการซ้อมแผนฉุกเฉิน", category: "ด่วนที่สุด", date: "15 ก.ย. 2026", content: "ขอเชิญบุคลากรฝ่ายวิศวกรรมเข้าร่วมการฝึกซ้อมแผนรับมือเหตุก๊าซแอมโมเนียรั่วไหลเบื้องต้น" },
+            { id: 5, title: "แจ้งแผนดับไฟฟ้าระบบ MDB หลัก เพื่อบำรุงรักษาเชิงป้องกันประจำปี", category: "บำรุงรักษา (PM)", date: "10 ก.ย. 2026", content: "แจ้งดำเนินการดับไฟฟ้าระบบหม้อแปลงแรงสูงและตู้ MDB หลัก ในวันอาทิตย์ที่ 20 ก.ย. 2569 เวลา 08.00 - 17.00 น." }
+        ];
+
+        let depts = JSON.parse(localStorage.getItem("glb_depts")) || initialDepts;
+        let positions = JSON.parse(localStorage.getItem("glb_positions")) || initialPositions;
+        let personnel = JSON.parse(localStorage.getItem("glb_personnel")) || initialPersonnel;
+        let schedules = JSON.parse(localStorage.getItem("glb_schedules")) || [{ id: 1, personId: "4", shift: "กะ 1 (06.00-15.00 น.)", date: "2026-12-25" }];
+        let phonebook = JSON.parse(localStorage.getItem("glb_phones")) || initialPhones;
+        let news = JSON.parse(localStorage.getItem("glb_news")) || initialNews;
+        let currentRole = "";
+
+        function saveAll() {
+            localStorage.setItem("glb_depts", JSON.stringify(depts));
+            localStorage.setItem("glb_positions", JSON.stringify(positions));
+            localStorage.setItem("glb_personnel", JSON.stringify(personnel));
+            localStorage.setItem("glb_schedules", JSON.stringify(schedules));
+            localStorage.setItem("glb_phones", JSON.stringify(phonebook));
+            localStorage.setItem("glb_news", JSON.stringify(news));
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('login-user').value;
+            const pass = document.getElementById('login-pass').value.trim();
+
+            if (user === 'admin' && pass === '1234') currentRole = 'Admin';
+            else if (user === 'staff' && pass === '5678') currentRole = 'Staff';
+            else { document.getElementById('login-error').style.display = 'block'; return; }
+
+            document.getElementById('login-page').style.display = 'none';
+            document.getElementById('app-page').style.display = 'block';
+            document.getElementById('user-role-badge').innerText = currentRole === 'Admin' ? 'ผู้ดูแลระบบ (Admin)' : 'เจ้าหน้าที่ธุรการ';
+            document.querySelectorAll('.admin-only').forEach(el => { el.style.display = (currentRole === 'Admin') ? 'block' : 'none'; });
+
+            renderAll();
+            showSection('news', document.getElementById('menu-news'));
+            loadGLBDatabaseFromSheet();
+        }
+
+        function logout() { location.reload(); }
+
+        function showSection(id, el) {
+            if ((id === 'dept' || id === 'pos') && currentRole !== 'Admin') { alert("เฉพาะ Admin เท่านั้น"); return; }
+            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(a => a.classList.remove('active'));
+            document.getElementById('sec-' + id).classList.add('active');
+            if (el) el.classList.add('active');
+            renderAll();
+        }
+
+        function renderAll() {
+            renderNews();
+            if (currentRole === 'Admin') { renderDepts(); renderPositions(); }
+            renderPersonnel(); renderSchedules(); renderPhones(); renderDropdowns();
+        }
+
+        function renderDropdowns() {
+            document.getElementById('per-dept').innerHTML = '<option value="">-- เลือกแผนก --</option>' + depts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+            document.getElementById('per-pos').innerHTML = '<option value="">-- เลือกตำแหน่ง --</option>' + positions.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
+            document.getElementById('sch-person').innerHTML = '<option value="">-- เลือกบุคลากร --</option>' + personnel.map((p, idx) => `<option value="${p.id}">${idx + 1}. ${p.empId} - ${p.name}</option>`).join('');
+        }
+
+        function renderNews() {
+            document.getElementById('news-list').innerHTML = news.map(n => `
+                <div class="col-md-6"><div class="card p-3 h-100 shadow-sm border-0">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge ${n.category === 'ด่วนที่สุด' ? 'bg-danger' : n.category === 'ความปลอดภัย' ? 'bg-warning text-dark' : 'bg-primary'}">${n.category}</span>
+                        <div>
+                            <button class="btn btn-sm btn-outline-warning py-0 me-1" onclick="editNews(${n.id})"><i class="fa-solid fa-pen"></i></button>
+                            <button class="btn btn-sm btn-outline-danger py-0" onclick="deleteNews(${n.id})"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <h6 class="fw-bold text-dark">${n.title}</h6>
+                    <p class="small text-secondary mb-2">${n.content}</p>
+                    <small class="text-muted"><i class="fa-regular fa-calendar me-1"></i>${n.date}</small>
+                </div></div>`).join('');
+        }
+        function saveNews() {
+            const editId = document.getElementById('news-edit-id').value;
+            const title = document.getElementById('news-title').value.trim();
+            const category = document.getElementById('news-cat').value;
+            const content = document.getElementById('news-content').value.trim();
+            if (!title || !content) return;
+            if (editId) { const idx = news.findIndex(n => n.id == editId); if (idx !== -1) news[idx] = { ...news[idx], title, category, content }; }
+            else { news.unshift({ id: Date.now(), title, category, content, date: new Date().toLocaleDateString('th-TH') }); }
+            resetNewsForm(); saveAll(); renderNews();
+        }
+        function editNews(id) {
+            const n = news.find(x => x.id === id); if (!n) return;
+            document.getElementById('news-edit-id').value = n.id; document.getElementById('news-title').value = n.title;
+            document.getElementById('news-cat').value = n.category; document.getElementById('news-content').value = n.content;
+            document.getElementById('btn-news-save').innerHTML = '<i class="fa-solid fa-save me-1"></i>บันทึก';
+            document.getElementById('btn-news-cancel').style.display = 'inline-block';
+        }
+        function resetNewsForm() {
+            document.getElementById('news-edit-id').value = ''; document.getElementById('news-title').value = ''; document.getElementById('news-content').value = '';
+            document.getElementById('btn-news-save').innerHTML = '<i class="fa-solid fa-plus me-1"></i>ประกาศ';
+            document.getElementById('btn-news-cancel').style.display = 'none';
+        }
+        function deleteNews(id) { if (confirm("ลบข่าวประกาศนี้หรือไม่?")) { news = news.filter(n => n.id !== id); saveAll(); renderNews(); } }
+
+        function renderDepts() {
+            document.getElementById('dept-list').innerHTML = depts.map(d => `<tr><td class="fw-bold">${d.id}</td><td>${d.name}</td><td class="text-center"><button class="btn btn-sm btn-warning me-1" onclick="editDept('${d.id}')">แก้ไข</button><button class="btn btn-sm btn-danger" onclick="deleteDept('${d.id}')">ลบ</button></td></tr>`).join('');
+        }
+        function addDept() { if (currentRole !== 'Admin') return; const id = document.getElementById('dept-code').value.trim().toUpperCase(); const name = document.getElementById('dept-name').value.trim(); if (!id || !name) return; depts.push({ id, name }); document.getElementById('dept-code').value = ''; document.getElementById('dept-name').value = ''; saveAll(); renderAll(); }
+        function editDept(id) { if (currentRole !== 'Admin') return; const d = depts.find(x => x.id === id); const n = prompt("แก้ไขชื่อแผนก:", d.name); if (n) { d.name = n; saveAll(); renderAll(); } }
+        function deleteDept(id) { if (currentRole !== 'Admin') return; if (confirm("ต้องการลบแผนกนี้หรือไม่?")) { depts = depts.filter(x => x.id !== id); saveAll(); renderAll(); } }
+
+        function renderPositions() {
+            document.getElementById('pos-list').innerHTML = positions.map((p, i) => `<tr><td>${i + 1}</td><td>${p.name}</td><td class="text-center"><button class="btn btn-sm btn-warning me-1" onclick="editPos(${p.id})">แก้ไข</button><button class="btn btn-sm btn-danger" onclick="deletePos(${p.id})">ลบ</button></td></tr>`).join('');
+        }
+        function addPos() { if (currentRole !== 'Admin') return; const name = document.getElementById('pos-name').value.trim(); if (!name) return; positions.push({ id: Date.now(), name }); document.getElementById('pos-name').value = ''; saveAll(); renderAll(); }
+        function editPos(id) { if (currentRole !== 'Admin') return; const p = positions.find(x => x.id === id); const n = prompt("แก้ไขชื่อตำแหน่ง:", p.name); if (n) { p.name = n; saveAll(); renderAll(); } }
+        function deletePos(id) { if (currentRole !== 'Admin') return; if (confirm("ต้องการลบตำแหน่งนี้หรือไม่?")) { positions = positions.filter(x => x.id !== id); saveAll(); renderAll(); } }
+
+        function renderPersonnel() {
+            const q = document.getElementById('person-search').value.trim().toLowerCase();
+            const filtered = personnel.filter(p => {
+                const dn = (depts.find(d => d.id === p.dept)?.name || p.dept).toLowerCase();
+                return p.name.toLowerCase().includes(q) || p.empId.toLowerCase().includes(q) || dn.includes(q) || p.position.toLowerCase().includes(q);
+            });
+            document.getElementById('person-count').innerText = filtered.length;
+            document.getElementById('person-list').innerHTML = filtered.map((p, i) => {
+                const dn = depts.find(d => d.id === p.dept)?.name || p.dept;
+                return `<tr><td class="text-center fw-bold text-primary">${i + 1}</td><td class="fw-bold text-secondary">${p.empId}</td><td class="fw-semibold">${p.name}</td><td>${dn}</td><td>${p.position}</td><td><span class="badge bg-warning text-dark">${p.shift || '-'}</span></td><td><span class="badge bg-danger">${p.dayOff || '-'}</span></td><td class="text-center text-nowrap"><button class="btn btn-sm btn-warning me-1" onclick="editPerson('${p.id}')">แก้ไข</button><button class="btn btn-sm btn-danger" onclick="deletePerson('${p.id}')">ลบ</button></td></tr>`;
+            }).join('');
+        }
+        function addPerson() {
+            const empId = document.getElementById('per-empid').value.trim(); const name = document.getElementById('per-name').value.trim();
+            const dept = document.getElementById('per-dept').value; const position = document.getElementById('per-pos').value;
+            if (!empId || !name || !dept || !position) return;
+            personnel.push({ id: String(Date.now()), empId, name, dept, position, shift: "กะ 1 (08.00-17.00 น.)", dayOff: "วันอาทิตย์" });
+            document.getElementById('per-empid').value = ''; document.getElementById('per-name').value = ''; saveAll(); renderAll();
+        }
+        function editPerson(id) {
+            const p = personnel.find(x => x.id === id);
+            const nn = prompt("แก้ไขชื่อ-นามสกุล:", p.name); const ns = prompt("แก้ไขกะ/เวลาทำงาน:", p.shift); const nd = prompt("แก้ไขวันหยุดเวร:", p.dayOff);
+            if (nn) { p.name = nn; p.shift = ns || p.shift; p.dayOff = nd || p.dayOff; saveAll(); renderAll(); }
+        }
+        function deletePerson(id) { if (confirm("ต้องการลบข้อมูลบุคลากรนี้หรือไม่?")) { personnel = personnel.filter(x => x.id !== id); saveAll(); renderAll(); } }
+
+        function renderSchedules() {
+            document.getElementById('schedule-list').innerHTML = schedules.map(s => {
+                const p = personnel.find(x => x.id == s.personId);
+                const dn = p ? (depts.find(d => d.id === p.dept)?.name || p.dept) : '-';
+                return `<tr><td>${s.date}</td><td class="fw-semibold">${p ? p.name : 'ไม่พบข้อมูล'}</td><td>${dn}</td><td><span class="badge bg-primary">${s.shift}</span></td><td class="text-center"><button class="btn btn-sm btn-danger" onclick="deleteSchedule(${s.id})">ลบ</button></td></tr>`;
+            }).join('');
+        }
+        function addSchedule() {
+            const personId = document.getElementById('sch-person').value; const shift = document.getElementById('sch-shift').value; const date = document.getElementById('sch-date').value;
+            if (!personId || !date) return;
+            schedules.unshift({ id: Date.now(), personId, shift, date }); saveAll(); renderSchedules();
+        }
+        function deleteSchedule(id) { schedules = schedules.filter(s => s.id !== id); saveAll(); renderSchedules(); }
+
+        function renderPhones() {
+            document.getElementById('phonebook-list').innerHTML = phonebook.map((p, i) => `<tr><td class="text-center fw-bold text-primary">${i + 1}</td><td class="fw-bold">${p.dept}</td><td>${p.name}</td><td>${p.position}</td><td>${p.phone}</td><td><span class="badge bg-secondary">${p.callSign}</span></td><td class="text-center text-nowrap"><button class="btn btn-sm btn-warning me-1" onclick="editPhone('${p.id}')">แก้ไข</button><button class="btn btn-sm btn-danger" onclick="deletePhone('${p.id}')">ลบ</button></td></tr>`).join('');
+        }
+        function savePhone() {
+            const editId = document.getElementById('ph-edit-id').value; const dept = document.getElementById('ph-dept').value.trim();
+            const name = document.getElementById('ph-name').value.trim(); const position = document.getElementById('ph-pos').value.trim();
+            const phone = document.getElementById('ph-num').value.trim(); const callSign = document.getElementById('ph-call').value.trim() || '-';
+            if (!dept || !name || !phone) return;
+            if (editId) { const idx = phonebook.findIndex(p => p.id === editId); if (idx !== -1) phonebook[idx] = { ...phonebook[idx], dept, name, position, phone, callSign }; }
+            else { phonebook.push({ id: 'p' + Date.now(), dept, name, position, phone, callSign }); }
+            resetPhoneForm(); saveAll(); renderPhones();
+        }
+        function editPhone(id) {
+            const p = phonebook.find(x => x.id === id); if (!p) return;
+            document.getElementById('ph-edit-id').value = p.id; document.getElementById('ph-dept').value = p.dept;
+            document.getElementById('ph-name').value = p.name; document.getElementById('ph-pos').value = p.position;
+            document.getElementById('ph-num').value = p.phone; document.getElementById('ph-call').value = p.callSign;
+            document.getElementById('btn-ph-save').innerHTML = '<i class="fa-solid fa-save me-1"></i>บันทึก';
+            document.getElementById('btn-ph-cancel').style.display = 'inline-block';
+        }
+        function resetPhoneForm() {
+            document.getElementById('ph-edit-id').value = ''; document.getElementById('ph-dept').value = ''; document.getElementById('ph-name').value = '';
+            document.getElementById('ph-pos').value = ''; document.getElementById('ph-num').value = ''; document.getElementById('ph-call').value = '';
+            document.getElementById('btn-ph-save').innerHTML = '<i class="fa-solid fa-plus me-1"></i>เพิ่ม';
+            document.getElementById('btn-ph-cancel').style.display = 'none';
+        }
+        function deletePhone(id) { if (confirm("ลบรายชื่อติดต่อนี้หรือไม่?")) { phonebook = phonebook.filter(p => p.id !== id); saveAll(); renderPhones(); } }
+
+        async function loadGLBDatabaseFromSheet() {
+            const badge = document.getElementById('sheet-status-badge');
+            try {
+                const [deptRes, posRes, shiftRes, staffRes, schRes, newsRes, phoneRes] = await Promise.all([
+                    fetch(`${API_URL}?table=1_Departments`).then(r => r.json()).catch(() => []),
+                    fetch(`${API_URL}?table=2_Positions`).then(r => r.json()).catch(() => []),
+                    fetch(`${API_URL}?table=3_Shifts`).then(r => r.json()).catch(() => []),
+                    fetch(`${API_URL}?table=4_Staff`).then(r => r.json()).catch(() => []),
+                    fetch(`${API_URL}?table=5_Schedules`).then(r => r.json()).catch(() => []),
+                    fetch(`${API_URL}?table=6_News`).then(r => r.json()).catch(() => []),
+                    fetch(`${API_URL}?table=7_Phonebook`).then(r => r.json()).catch(() => [])
+                ]);
+
+                let loadedAny = false;
+                if (Array.isArray(deptRes) && deptRes.length > 0 && !deptRes.error) {
+                    depts = deptRes.map(d => ({ id: String(d['dept_id (PK)'] || d.dept_id || d.id || ''), name: String(d['dept_name'] || d.name || '') })).filter(d => d.id);
+                    loadedAny = true;
+                }
+                if (Array.isArray(posRes) && posRes.length > 0 && !posRes.error) {
+                    positions = posRes.map((p, i) => ({ id: Number(p['pos_id (PK)'] || p.pos_id || p.id || i + 1), name: String(p['pos_name'] || p.name || '') })).filter(p => p.name);
+                    loadedAny = true;
+                }
+                const shiftMap = {};
+                if (Array.isArray(shiftRes) && shiftRes.length > 0 && !shiftRes.error) {
+                    shiftRes.forEach(s => { const sid = s['shift_id (PK)'] || s.shift_id || s.id; if (sid) shiftMap[sid] = s['shift_desc'] || s.desc || '-'; });
+                }
+                if (Array.isArray(staffRes) && staffRes.length > 0 && !staffRes.error) {
+                    personnel = staffRes.map((emp, i) => ({
+                        id: String(emp['staff_id (PK)'] || emp.staff_id || emp.id || i + 1),
+                        empId: String(emp['emp_id'] || emp.empId || ''),
+                        dept: String(emp['dept_id (FK)'] || emp.dept || ''),
+                        name: String(emp['full_name'] || emp.name || ''),
+                        position: String(emp['position'] || ''),
+                        shift: shiftMap[emp['shift_id (FK)']] || emp['shift_desc (Auto)'] || emp['shift_desc'] || '-',
+                        dayOff: String(emp['day_off'] || emp.dayOff || '-')
+                    })).filter(emp => emp.name);
+                    loadedAny = true;
+                }
+                if (Array.isArray(schRes) && schRes.length > 0 && !schRes.error) {
+                    schedules = schRes.map((s, i) => ({
+                        id: Number(s['schedule_id (PK)'] || s.id || i + 1),
+                        date: String(s['work_date'] || s.date || '').slice(0, 10),
+                        personId: String(s['staff_id (FK)'] || s.personId || ''),
+                        shift: shiftMap[s['shift_id (FK)']] || s['shift_desc (Auto)'] || s.shift || '-'
+                    })).filter(s => s.personId);
+                    loadedAny = true;
+                }
+                if (Array.isArray(newsRes) && newsRes.length > 0 && !newsRes.error) {
+                    news = newsRes.map((n, i) => ({
+                        id: Number(n['news_id (PK)'] || n.id || i + 1),
+                        title: String(n['title'] || ''),
+                        category: String(n['category'] || 'กิจกรรมภายใน'),
+                        date: String(n['publish_date'] || n.date || ''),
+                        content: String(n['content'] || '')
+                    })).filter(n => n.title);
+                    loadedAny = true;
+                }
+                if (Array.isArray(phoneRes) && phoneRes.length > 0 && !phoneRes.error) {
+                    phonebook = phoneRes.map((p, i) => ({
+                        id: String(p['phone_id (PK)'] || p.id || 'p' + (i + 1)),
+                        dept: String(p['dept_name'] || p.dept || ''),
+                        name: String(p['full_name'] || p.name || ''),
+                        position: String(p['position'] || ''),
+                        phone: String(p['phone_number'] || p.phone || ''),
+                        callSign: String(p['call_sign'] || p.callSign || '-')
+                    })).filter(p => p.name);
+                    loadedAny = true;
+                }
+
+                if (loadedAny) {
+                    saveAll(); renderAll();
+                    badge.className = 'badge bg-success px-3 py-2';
+                    badge.innerHTML = '<i class="fa-solid fa-circle-check me-1"></i>เชื่อมต่อ Google Sheets แล้ว';
+                } else {
+                    badge.className = 'badge bg-secondary px-3 py-2';
+                    badge.innerHTML = '<i class="fa-solid fa-database me-1"></i>ใช้ข้อมูลสำรองในเครื่อง';
+                }
+            } catch (err) {
+                badge.className = 'badge bg-danger px-3 py-2';
+                badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i>เชื่อมต่อ Sheets ไม่สำเร็จ';
+            }
+        }
+    </script>
+</body>
+</html>
